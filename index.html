@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dizzy Defender - 防3D暈眩</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: transparent;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #viewport {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 60%;
+            pointer-events: none;
+            z-index: 1;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            display: none;
+        }
+        
+        #viewport.active {
+            display: block;
+        }
+        
+        #captureCanvas {
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+        }
+        
+        #content {
+            text-align: center;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+            position: relative;
+        }
+        
+        #content h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        #content p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .dots-container {
+            position: fixed;
+            pointer-events: none;
+            z-index: 50;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            transition: transform 0.05s ease-out, opacity 0.1s ease-out;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 100;
+            min-width: 220px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: auto;
+        }
+        
+        #controls.hidden {
+            opacity: 0;
+            transform: translateX(-250px);
+            pointer-events: none;
+        }
+        
+        #controls h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 1em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        #closeBtn {
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 2px 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        
+        #closeBtn:hover {
+            background: #cc0000;
+        }
+        
+        #controls label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 500;
+            color: #333;
+            font-size: 0.9em;
+        }
+        
+        #controls input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+        
+        #controls .value {
+            display: inline-block;
+            margin-left: 10px;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        #controls .checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+        
+        #controls input[type="checkbox"] {
+            margin-right: 8px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        
+        #controls input[type="color"] {
+            width: 50px;
+            height: 30px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        .color-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+            align-items: center;
+        }
+        
+        .color-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .color-item button {
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 2px 6px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+        
+        .color-item button:hover {
+            background: #cc0000;
+        }
+        
+        #addColorBtn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 5px 15px;
+            cursor: pointer;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        
+        #addColorBtn:hover {
+            background: #5568d3;
+        }
+        
+        .opacity-slider {
+            width: 80px;
+        }
+        
+        #info {
+            display: none !important;
+            visibility: hidden;
+        }
+        
+        #content {
+            display: none !important;
+            visibility: hidden;
+        }
+        
+        .lang-select-btn:hover {
+            background: #5568d3 !important;
+            transform: scale(1.05);
+        }
+        
+        .lang-select-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="dots-container" id="dotsContainer"></div>
+        
+        <div id="viewport">
+            <canvas id="captureCanvas"></canvas>
+        </div>
+        
+        <!-- 語言選擇對話框（首次使用） -->
+        <div id="languageSelectOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); z-index: 10001; justify-content: center; align-items: center;">
+            <div style="background: white; padding: 40px; border-radius: 10px; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); text-align: center;">
+                <h2 style="margin: 0 0 10px 0; color: #667eea;">
+                    🌍 Dizzy Defender
+                </h2>
+                <p style="margin: 0 0 30px 0; color: #666; font-size: 14px;">
+                    Please select your language / 請選擇您的語言
+                </p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="lang-select-btn" data-lang="zh-TW" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        繁體中文
+                    </button>
+                    <button class="lang-select-btn" data-lang="en" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        English
+                    </button>
+                    <button class="lang-select-btn" data-lang="ja" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        日本語
+                    </button>
+                    <button class="lang-select-btn" data-lang="ko" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        한국어
+                    </button>
+                    <button class="lang-select-btn" data-lang="de" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        Deutsch
+                    </button>
+                    <button class="lang-select-btn" data-lang="es" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        Español
+                    </button>
+                    <button class="lang-select-btn" data-lang="ru" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        Русский
+                    </button>
+                    <button class="lang-select-btn" data-lang="ar" style="padding: 15px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.2s;">
+                        العربية
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 警語對話框 -->
+        <div id="warningOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); z-index: 10000; justify-content: center; align-items: center;">
+            <div style="background: white; padding: 30px; border-radius: 10px; max-width: 500px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+                <h2 style="margin: 0 0 20px 0; color: #ff6b6b; text-align: center;">
+                    <span data-i18n="warningTitle">⚠️ 重要警語</span>
+                </h2>
+                <div style="line-height: 1.8; color: #333; margin-bottom: 20px;">
+                    <p style="margin: 10px 0;">
+                        <strong style="color: #ff6b6b;">1.</strong> 
+                        <span data-i18n="warningHealth">如使用時有身體不適，請立即停止使用。</span>
+                    </p>
+                    <p style="margin: 10px 0;">
+                        <strong style="color: #ff6b6b;">2.</strong> 
+                        <span data-i18n="warningAntiCheat">由於本程式需要讀取螢幕內容，可能會被某些競技遊戲的反外掛系統誤判。請謹慎使用，並自行承擔風險。</span>
+                    </p>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button id="warningAcceptBtn" style="padding: 10px 30px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                        <span data-i18n="warningAccept">我已了解</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="controls">
+            <h3>
+                <span data-i18n="title">⚙️ Dizzy Defender</span>
+                <span style="font-size: 0.7em; opacity: 0.7; margin-left: 8px;">v1.0</span>
+                <button id="closeBtn">✕</button>
+            </h3>
+            <div style="font-size: 0.75em; opacity: 0.6; margin: -8px 0 12px 0; text-align: center;">
+                By LAZEN & Claude
+            </div>
+            <label>
+                <span data-i18n="language">語言 / Language:</span>
+                <select id="languageSelect" style="width: 100%; padding: 5px; margin-top: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                    <option value="zh-TW">繁體中文</option>
+                    <option value="en" selected>English</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="ru">Русский</option>
+                    <option value="ar">العربية</option>
+                </select>
+            </label>
+            <label>
+                <span data-i18n="renderMode">渲染模式:</span>
+                <select id="renderModeSelect" style="width: 100%; padding: 5px; margin-top: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                    <option value="cpu">CPU</option>
+                    <option value="gpu">GPU</option>
+                </select>
+                <small data-i18n="renderModeHint" style="display: block; margin-top: 3px; opacity: 0.6; font-size: 0.85em;">需要重啟程式才能生效</small>
+            </label>
+            <label>
+                <span data-i18n="resolution">解析度:</span>
+                <select id="resolutionSelect" style="width: 100%; padding: 5px; margin-top: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                    <option value="auto" selected data-i18n="auto">自動偵測</option>
+                    <option value="1920x1080">1920x1080 (1080p)</option>
+                    <option value="2560x1440">2560x1440 (2K)</option>
+                    <option value="3840x2160">3840x2160 (4K)</option>
+                    <option value="1280x720">1280x720 (720p)</option>
+                    <option value="custom" data-i18n="custom">自訂...</option>
+                </select>
+            </label>
+            <div id="customResolution" style="display: none; margin-top: 10px; margin-bottom: 10px;">
+                <label style="display: flex; gap: 10px; align-items: center;">
+                    <span style="width: 40px;" data-i18n="width">寬:</span>
+                    <input type="number" id="customWidth" value="1920" style="flex: 1; padding: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                </label>
+                <label style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                    <span style="width: 40px;" data-i18n="height">高:</span>
+                    <input type="number" id="customHeight" value="1080" style="flex: 1; padding: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                </label>
+            </div>
+            <button id="startCaptureBtn" style="width: 100%; padding: 10px; margin-bottom: 10px; margin-top: 10px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                <span data-i18n="startCapture">🎬 啟動畫面偵測</span>
+            </button>
+            <button id="stopCaptureBtn" style="width: 100%; padding: 10px; margin-bottom: 15px; background: #ff4444; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; display: none;">
+                <span data-i18n="stopCapture">⏹️ 停止偵測</span>
+            </button>
+            <label>
+                <span data-i18n="sensitivity">靈敏度:</span> <span class="value" id="sensitivityValue">1</span>
+                <input type="range" id="sensitivity" min="0.5" max="3" step="0.1" value="1">
+            </label>
+            <label>
+                <span data-i18n="dotCount">圓點數量:</span> <span class="value" id="dotCountValue">40</span>
+                <input type="range" id="dotCount" min="20" max="80" step="5" value="40">
+            </label>
+            <label>
+                <span data-i18n="dotSize">圓點大小:</span> <span class="value" id="dotSizeValue">20</span>px
+                <input type="range" id="dotSize" min="5" max="50" step="1" value="12">
+            </label>
+            <label>
+                <span data-i18n="resetDelay">重置延遲:</span> <span class="value" id="idleDelayValue">0.5</span><span data-i18n="seconds">秒</span>
+                <input type="range" id="idleDelay" min="0.1" max="3" step="0.1" value="0.5">
+            </label>
+            <label>
+                <span data-i18n="resetRange">重置範圍:</span> <span class="value" id="maxOffsetValue">100</span><span data-i18n="pixels">像素</span>
+                <input type="range" id="maxOffset" min="20" max="200" step="10" value="100">
+            </label>
+
+            <label>
+                <span data-i18n="dotColor">圓點顏色與透明度:</span>
+                <div id="colorContainer" class="color-controls"></div>
+                <button id="addColorBtn"><span data-i18n="addColor">+ 新增顏色</span></button>
+            </label>
+
+        </div>
+        
+        <div id="info"></div>
+    </div>
+
+    <script>
+        const dotsContainer = document.getElementById('dotsContainer');
+        const controls = document.getElementById('controls');
+        const closeBtn = document.getElementById('closeBtn');
+        const sensitivitySlider = document.getElementById('sensitivity');
+        const sensitivityValue = document.getElementById('sensitivityValue');
+        const dotCountSlider = document.getElementById('dotCount');
+        const dotCountValue = document.getElementById('dotCountValue');
+        const dotSizeSlider = document.getElementById('dotSize');
+        const dotSizeValue = document.getElementById('dotSizeValue');
+        const idleDelaySlider = document.getElementById('idleDelay');
+        const idleDelayValue = document.getElementById('idleDelayValue');
+        const maxOffsetSlider = document.getElementById('maxOffset');
+        const maxOffsetValue = document.getElementById('maxOffsetValue');
+        const colorContainer = document.getElementById('colorContainer');
+        const addColorBtn = document.getElementById('addColorBtn');
+        const toggleCheckbox = document.getElementById('toggle');
+        const captureCanvas = document.getElementById('captureCanvas');
+        const ctx = captureCanvas.getContext('2d');
+        const startCaptureBtn = document.getElementById('startCaptureBtn');
+        const stopCaptureBtn = document.getElementById('stopCaptureBtn');
+        const resolutionSelect = document.getElementById('resolutionSelect');
+        const languageSelect = document.getElementById('languageSelect');
+        const renderModeSelect = document.getElementById('renderModeSelect');
+        
+        
+        const customResolution = document.getElementById('customResolution');
+        const customWidth = document.getElementById('customWidth');
+        const customHeight = document.getElementById('customHeight');
+        
+        let isEnabled = true;
+        let sensitivity = 1;
+        let dotCount = 40;
+        let dots = [];
+        let dotSize = 20;
+        let idleTimeoutId = null;
+        let idleDelay = 500;
+        let maxOffset = 100;
+        let dotColors = [
+            { color: '#FF0000', opacity: 0.9 }
+        ];
+        
+        let controlsVisible = true;
+        let previousFrame = null;
+        let isTracking = false;
+        let velocityX = 0;
+        let velocityY = 0;
+        let captureWidth = 0;
+        let captureHeight = 0;
+        let autoDetect = true;
+        let frameCount = 0;
+        let activeStream = null;
+        let isInitializing = false;
+        
+        let currentLanguage = 'en';
+        let renderMode = 'cpu'; // 'cpu' 或 'gpu'，預設 CPU 模式避免黑屏
+        
+        // 從 Electron 獲取的實際可用螢幕尺寸
+        let actualScreenWidth = window.innerWidth;
+        let actualScreenHeight = window.innerHeight;
+        
+        // 監聽來自主程序的螢幕資訊
+        if (window.electronAPI && window.electronAPI.onScreenInfo) {
+            window.electronAPI.onScreenInfo((info) => {
+                console.log('收到螢幕資訊:', info);
+                actualScreenWidth = info.workArea.width;
+                actualScreenHeight = info.workArea.height;
+                createDots(); // 重新創建圓點
+            });
+        }
+
+        // 儲存所有設定到 localStorage
+        function saveSettings() {
+            const settings = {
+                language: currentLanguage,
+                sensitivity: sensitivity,
+                dotCount: dotCount,
+                dotSize: dotSize,
+                idleDelay: idleDelay,
+                maxOffset: maxOffset,
+                renderMode: renderMode,
+                dotColors: dotColors,
+                isEnabled: isEnabled,
+                captureWidth: captureWidth,
+                captureHeight: captureHeight,
+                autoDetect: autoDetect,
+                resolution: resolutionSelect.value
+            };
+            localStorage.setItem('dizzyDefenderSettings', JSON.stringify(settings));
+            
+            // 同時儲存到檔案系統，讓主進程可以讀取 renderMode
+            if (window.electronAPI && window.electronAPI.saveSettings) {
+                window.electronAPI.saveSettings(settings);
+            }
+        }
+        
+        // 從 localStorage 載入設定
+        function loadSettings() {
+            const saved = localStorage.getItem('dizzyDefenderSettings');
+            if (saved) {
+                try {
+                    const settings = JSON.parse(saved);
+                    
+                    // 載入語言設定
+                    if (settings.language) {
+                        currentLanguage = settings.language;
+                        languageSelect.value = settings.language;
+                    }
+                    
+                    // 載入靈敏度
+                    if (settings.sensitivity !== undefined) {
+                        sensitivity = settings.sensitivity;
+                        sensitivitySlider.value = sensitivity;
+                        sensitivityValue.textContent = sensitivity.toFixed(1);
+                    }
+                    
+                    // 載入圓點數量
+                    if (settings.dotCount !== undefined) {
+                        dotCount = settings.dotCount;
+                        dotCountSlider.value = dotCount;
+                        dotCountValue.textContent = dotCount;
+                    }
+                    
+                    // 載入圓點大小
+                    if (settings.dotSize !== undefined) {
+                        dotSize = settings.dotSize;
+                        dotSizeSlider.value = dotSize;
+                        dotSizeValue.textContent = dotSize;
+                    }
+                    
+                    // 載入重置延遲
+                    if (settings.idleDelay !== undefined) {
+                        idleDelay = settings.idleDelay;
+                        idleDelaySlider.value = idleDelay / 1000;
+                        idleDelayValue.textContent = (idleDelay / 1000).toFixed(1);
+                    }
+                    
+                    // 載入重置範圍
+                    if (settings.maxOffset !== undefined) {
+                        maxOffset = settings.maxOffset;
+                        maxOffsetSlider.value = maxOffset;
+                        maxOffsetValue.textContent = maxOffset;
+                    }
+                    
+                    // 載入提前生成距離
+
+                    // 載入圓點顏色
+                    if (settings.dotColors && settings.dotColors.length > 0) {
+                        dotColors = settings.dotColors;
+                    }
+                    
+                    // 載入啟用狀態
+                    if (settings.isEnabled !== undefined) {
+                        isEnabled = settings.isEnabled;
+                        if (toggleCheckbox) {
+                            toggleCheckbox.checked = isEnabled;
+                        }
+                    }
+                    
+                    // 載入解析度設定
+                    if (settings.resolution) {
+                        resolutionSelect.value = settings.resolution;
+                        if (settings.resolution === 'auto') {
+                            customResolution.style.display = 'none';
+                            autoDetect = true;
+                            captureWidth = 0;
+                            captureHeight = 0;
+                        } else if (settings.resolution === 'custom') {
+                            customResolution.style.display = 'block';
+                            autoDetect = false;
+                            if (settings.captureWidth) captureWidth = settings.captureWidth;
+                            if (settings.captureHeight) captureHeight = settings.captureHeight;
+                            customWidth.value = captureWidth;
+                            customHeight.value = captureHeight;
+                        } else {
+                            customResolution.style.display = 'none';
+                            autoDetect = false;
+                            const [width, height] = settings.resolution.split('x').map(Number);
+                            captureWidth = width;
+                            captureHeight = height;
+                        }
+                    }
+                    
+                    console.log('✓ 設定已載入');
+                    return true;
+                } catch (error) {
+                    console.error('載入設定時發生錯誤:', error);
+                    return false;
+                }
+            }
+            return false;
+        }
+        
+        
+        const translations = {
+            'zh-TW': {
+                title: '⚙️ Dizzy Defender',
+                language: '語言 / Language:',
+                resolution: '解析度:',
+                auto: '自動偵測',
+                custom: '自訂...',
+                width: '寬:',
+                height: '高:',
+                startCapture: '🎬 啟動畫面偵測',
+                stopCapture: '⏹️ 停止偵測',
+                captureFailed: '❌ 擷取失敗',
+                sensitivity: '靈敏度:',
+                dotCount: '圓點數量:',
+                dotSize: '圓點大小:',
+                resetDelay: '重置延遲:',
+                resetRange: '圓點移動範圍:',
+                dotColor: '圓點顏色與透明度:',
+                addColor: '+ 新增顏色',
+                renderMode: '渲染模式:',
+                renderModeHint: '需要重啟程式才能生效',
+                seconds: '秒',
+                pixels: '像素',
+                openPanel: '開啟控制面板',
+                closePanel: '關閉控制面板',
+                alwaysOnTop: '總是在最上層',
+                exit: '結束程式',
+                warningTitle: '⚠️ 重要警語',
+                warningHealth: '如使用時有身體不適，請立即停止使用。',
+                warningAntiCheat: '由於本程式需要讀取螢幕內容，可能會被某些競技遊戲的反外掛系統誤判。請謹慎使用，並自行承擔風險。',
+                warningAccept: '我已了解'
+            },
+            'en': {
+                title: '⚙️ Dizzy Defender',
+                language: 'Language / 語言:',
+                resolution: 'Resolution:',
+                auto: 'Auto Detect',
+                custom: 'Custom...',
+                width: 'Width:',
+                height: 'Height:',
+                startCapture: '🎬 Start Detection',
+                stopCapture: '⏹️ Stop Detection',
+                captureFailed: '❌ Capture Failed',
+                sensitivity: 'Sensitivity:',
+                dotCount: 'Dot Count:',
+                dotSize: 'Dot Size:',
+                resetDelay: 'Reset Delay:',
+                resetRange: 'Dot Movement Range:',
+                dotColor: 'Dot Color & Opacity:',
+                addColor: '+ Add Color',
+                renderMode: 'Render Mode:',
+                renderModeHint: 'Requires restart to take effect',
+                seconds: 's',
+                pixels: 'px',
+                openPanel: 'Open Control Panel',
+                closePanel: 'Close Control Panel',
+                alwaysOnTop: 'Always on Top',
+                exit: 'Exit',
+                warningTitle: '⚠️ Important Warning',
+                warningHealth: 'If you experience any physical discomfort while using this program, please stop immediately.',
+                warningAntiCheat: 'This program requires screen capture, which may be flagged by anti-cheat systems in competitive games. Use at your own risk.',
+                warningAccept: 'I Understand'
+            },
+            'ja': {
+                title: '⚙️ Dizzy Defender',
+                language: '言語 / Language:',
+                resolution: '解像度:',
+                auto: '自動検出',
+                custom: 'カスタム...',
+                width: '幅:',
+                height: '高さ:',
+                startCapture: '🎬 検出開始',
+                stopCapture: '⏹️ 検出停止',
+                captureFailed: '❌ キャプチャ失敗',
+                sensitivity: '感度:',
+                dotCount: 'ドット数:',
+                dotSize: 'ドットサイズ:',
+                resetDelay: 'リセット遅延:',
+                resetRange: 'ドット移動範囲:',
+                dotColor: 'ドットの色と透明度:',
+                addColor: '+ 色を追加',
+                renderMode: 'レンダリングモード:',
+                renderModeHint: '再起動が必要です',
+                seconds: '秒',
+                pixels: 'px',
+                openPanel: 'コントロールパネルを開く',
+                closePanel: 'コントロールパネルを閉じる',
+                alwaysOnTop: '常に最前面',
+                exit: '終了',
+                warningTitle: '⚠️ 重要な警告',
+                warningHealth: '使用中に体調不良を感じた場合は、直ちに使用を中止してください。',
+                warningAntiCheat: 'このプログラムは画面キャプチャを使用するため、一部の競技ゲームのアンチチートシステムによって誤検出される可能性があります。自己責任でご使用ください。',
+                warningAccept: '了解しました'
+            },
+            'ko': {
+                title: '⚙️ Dizzy Defender',
+                language: '언어 / Language:',
+                resolution: '해상도:',
+                auto: '자동 감지',
+                custom: '사용자 정의...',
+                width: '너비:',
+                height: '높이:',
+                startCapture: '🎬 감지 시작',
+                stopCapture: '⏹️ 감지 중지',
+                captureFailed: '❌ 캡처 실패',
+                sensitivity: '민감도:',
+                dotCount: '점 개수:',
+                dotSize: '점 크기:',
+                resetDelay: '재설정 지연:',
+                resetRange: '점 이동 범위:',
+                dotColor: '점 색상 및 투명도:',
+                addColor: '+ 색상 추가',
+                renderMode: '렌더링 모드:',
+                renderModeHint: '재시작이 필요합니다',
+                seconds: '초',
+                pixels: 'px',
+                openPanel: '제어판 열기',
+                closePanel: '제어판 닫기',
+                alwaysOnTop: '항상 위',
+                exit: '종료',
+                warningTitle: '⚠️ 중요 경고',
+                warningHealth: '사용 중 신체적 불편함을 느끼시면 즉시 사용을 중단하십시오.',
+                warningAntiCheat: '이 프로그램은 화면 캡처가 필요하므로 일부 경쟁 게임의 안티치트 시스템에 의해 오탐지될 수 있습니다. 사용에 주의하시고 본인 책임 하에 사용하십시오.',
+                warningAccept: '이해했습니다'
+            },
+            'de': {
+                title: '⚙️ Dizzy Defender',
+                language: 'Sprache / Language:',
+                resolution: 'Auflösung:',
+                auto: 'Automatisch erkennen',
+                custom: 'Benutzerdefiniert...',
+                width: 'Breite:',
+                height: 'Höhe:',
+                startCapture: '🎬 Erkennung starten',
+                stopCapture: '⏹️ Erkennung stoppen',
+                captureFailed: '❌ Aufnahme fehlgeschlagen',
+                sensitivity: 'Empfindlichkeit:',
+                dotCount: 'Punktanzahl:',
+                dotSize: 'Punktgröße:',
+                resetDelay: 'Zurücksetzverzögerung:',
+                resetRange: 'Punktbewegungsbereich:',
+                dotColor: 'Punktfarbe und Transparenz:',
+                addColor: '+ Farbe hinzufügen',
+                renderMode: 'Rendermodus:',
+                renderModeHint: 'Neustart erforderlich',
+                seconds: 's',
+                pixels: 'px',
+                openPanel: 'Bedienfeld öffnen',
+                closePanel: 'Bedienfeld schließen',
+                alwaysOnTop: 'Immer im Vordergrund',
+                exit: 'Beenden',
+                warningTitle: '⚠️ Wichtige Warnung',
+                warningHealth: 'Wenn Sie während der Verwendung körperliche Beschwerden verspüren, beenden Sie die Nutzung bitte sofort.',
+                warningAntiCheat: 'Dieses Programm benötigt Bildschirmaufnahmen und kann von Anti-Cheat-Systemen in kompetitiven Spielen fälschlicherweise erkannt werden. Verwenden Sie es auf eigene Gefahr.',
+                warningAccept: 'Verstanden'
+            },
+            'es': {
+                title: '⚙️ Dizzy Defender',
+                language: 'Idioma / Language:',
+                resolution: 'Resolución:',
+                auto: 'Detección automática',
+                custom: 'Personalizar...',
+                width: 'Ancho:',
+                height: 'Alto:',
+                startCapture: '🎬 Iniciar detección',
+                stopCapture: '⏹️ Detener detección',
+                captureFailed: '❌ Captura fallida',
+                sensitivity: 'Sensibilidad:',
+                dotCount: 'Cantidad de puntos:',
+                dotSize: 'Tamaño de punto:',
+                resetDelay: 'Retraso de reinicio:',
+                resetRange: 'Rango de movimiento de puntos:',
+                dotColor: 'Color y opacidad de puntos:',
+                addColor: '+ Añadir color',
+                renderMode: 'Modo de renderizado:',
+                renderModeHint: 'Requiere reinicio',
+                seconds: 's',
+                pixels: 'px',
+                openPanel: 'Abrir panel de control',
+                closePanel: 'Cerrar panel de control',
+                alwaysOnTop: 'Siempre encima',
+                exit: 'Salir',
+                warningTitle: '⚠️ Advertencia Importante',
+                warningHealth: 'Si experimenta alguna molestia física durante el uso, detenga inmediatamente.',
+                warningAntiCheat: 'Este programa requiere captura de pantalla, lo que puede ser detectado por sistemas anti-trampas en juegos competitivos. Úselo bajo su propio riesgo.',
+                warningAccept: 'Entiendo'
+            },
+            'ru': {
+                title: '⚙️ Dizzy Defender',
+                language: 'Язык / Language:',
+                resolution: 'Разрешение:',
+                auto: 'Автоопределение',
+                custom: 'Пользовательский...',
+                width: 'Ширина:',
+                height: 'Высота:',
+                startCapture: '🎬 Начать обнаружение',
+                stopCapture: '⏹️ Остановить обнаружение',
+                captureFailed: '❌ Ошибка захвата',
+                sensitivity: 'Чувствительность:',
+                dotCount: 'Количество точек:',
+                dotSize: 'Размер точки:',
+                resetDelay: 'Задержка сброса:',
+                resetRange: 'Диапазон движения точек:',
+                dotColor: 'Цвет и прозрачность точек:',
+                addColor: '+ Добавить цвет',
+                renderMode: 'Режим рендеринга:',
+                renderModeHint: 'Требуется перезапуск',
+                seconds: 'с',
+                pixels: 'px',
+                openPanel: 'Открыть панель управления',
+                closePanel: 'Закрыть панель управления',
+                alwaysOnTop: 'Всегда сверху',
+                exit: 'Выход',
+                warningTitle: '⚠️ Важное Предупреждение',
+                warningHealth: 'Если вы почувствуете физический дискомфорт во время использования, немедленно прекратите использование.',
+                warningAntiCheat: 'Эта программа требует захвата экрана, что может быть обнаружено античит-системами в соревновательных играх. Используйте на свой страх и риск.',
+                warningAccept: 'Понятно'
+            },
+            'ar': {
+                title: '⚙️ Dizzy Defender',
+                language: 'اللغة / Language:',
+                resolution: 'الدقة:',
+                auto: 'الكشف التلقائي',
+                custom: 'مخصص...',
+                width: 'العرض:',
+                height: 'الارتفاع:',
+                startCapture: '🎬 بدء الكشف',
+                stopCapture: '⏹️ إيقاف الكشف',
+                captureFailed: '❌ فشل الالتقاط',
+                sensitivity: 'الحساسية:',
+                dotCount: 'عدد النقاط:',
+                dotSize: 'حجم النقطة:',
+                resetDelay: 'تأخير إعادة التعيين:',
+                resetRange: 'نطاق حركة النقاط:',
+                dotColor: 'لون وشفافية النقاط:',
+                addColor: '+ إضافة لون',
+                renderMode: 'وضع العرض:',
+                renderModeHint: 'يتطلب إعادة التشغيل',
+                seconds: 'ث',
+                pixels: 'px',
+                openPanel: 'فتح لوحة التحكم',
+                closePanel: 'إغلاق لوحة التحكم',
+                alwaysOnTop: 'دائماً في المقدمة',
+                exit: 'خروج',
+                warningTitle: '⚠️ تحذير هام',
+                warningHealth: 'إذا شعرت بأي إزعاج جسدي أثناء الاستخدام، يرجى التوقف فوراً.',
+                warningAntiCheat: 'يتطلب هذا البرنامج التقاط الشاشة، مما قد يتم اكتشافه بواسطة أنظمة مكافحة الغش في الألعاب التنافسية. استخدمه على مسؤوليتك الخاصة.',
+                warningAccept: 'فهمت'
+            }
+        };
+        
+        function updateLanguage(lang) {
+            currentLanguage = lang;
+            const t = translations[lang];
+            
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (t[key]) {
+                    el.textContent = t[key];
+                }
+            });
+            
+            // 通知 Electron 更新系統匣選單（傳遞完整翻譯）
+            if (window.electronAPI && window.electronAPI.setLanguage) {
+                window.electronAPI.setLanguage({
+                    lang: lang,
+                    translations: {
+                        openPanel: t.openPanel,
+                        closePanel: t.closePanel,
+                        alwaysOnTop: t.alwaysOnTop,
+                        exit: t.exit
+                    }
+                });
+            }
+            
+            // 儲存語言偏好
+            localStorage.setItem('language', lang);
+        } // 用於跳過初始幾幀
+        
+        // 關閉按鈕事件
+        closeBtn.addEventListener('click', () => {
+            controls.classList.add('hidden');
+            controlsVisible = false;
+            // 通知 Electron 更新選單狀態
+            if (window.electronAPI) {
+                window.electronAPI.setControlsVisible(false);
+                // 控制面板關閉時啟用滑鼠穿透
+                window.electronAPI.setMousePassthrough(true);
+            }
+        });
+        
+        // 從 Electron 接收顯示控制面板的指令
+        window.toggleControls = () => {
+            if (controlsVisible) {
+                controls.classList.add('hidden');
+                controlsVisible = false;
+                // 控制面板關閉時啟用滑鼠穿透
+                if (window.electronAPI) {
+                    window.electronAPI.setMousePassthrough(true);
+                }
+            } else {
+                controls.classList.remove('hidden');
+                controlsVisible = true;
+                // 控制面板開啟時關閉滑鼠穿透
+                if (window.electronAPI) {
+                    window.electronAPI.setMousePassthrough(false);
+                }
+            }
+        };
+        
+        function updateDotColors(dotElement) {
+            if (dotColors.length === 1) {
+                const c = dotColors[0];
+                const hex = c.color;
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                dotElement.style.background = `rgba(${r}, ${g}, ${b}, ${c.opacity})`;
+            } else {
+                const gradientStops = dotColors.map((c, index) => {
+                    const hex = c.color;
+                    const r = parseInt(hex.slice(1, 3), 16);
+                    const g = parseInt(hex.slice(3, 5), 16);
+                    const b = parseInt(hex.slice(5, 7), 16);
+                    const percent = (index / (dotColors.length - 1)) * 100;
+                    return `rgba(${r}, ${g}, ${b}, ${c.opacity}) ${percent}%`;
+                }).join(', ');
+                dotElement.style.background = `radial-gradient(circle, ${gradientStops})`;
+            }
+        }
+        
+        function updateAllDotsColors() {
+            dots.forEach(dot => {
+                updateDotColors(dot.element);
+            });
+        }
+        
+        function renderColorControls() {
+            colorContainer.innerHTML = '';
+            dotColors.forEach((colorObj, index) => {
+                const colorItem = document.createElement('div');
+                colorItem.className = 'color-item';
+                
+                const colorPicker = document.createElement('input');
+                colorPicker.type = 'color';
+                colorPicker.value = colorObj.color;
+                colorPicker.addEventListener('input', (e) => {
+                    dotColors[index].color = e.target.value;
+                    updateAllDotsColors();
+                    saveSettings();
+                });
+                
+                const opacitySlider = document.createElement('input');
+                opacitySlider.type = 'range';
+                opacitySlider.className = 'opacity-slider';
+                opacitySlider.min = '0';
+                opacitySlider.max = '1';
+                opacitySlider.step = '0.1';
+                opacitySlider.value = colorObj.opacity;
+                opacitySlider.addEventListener('input', (e) => {
+                    dotColors[index].opacity = parseFloat(e.target.value);
+                    updateAllDotsColors();
+                    saveSettings();
+                });
+                
+                const opacityLabel = document.createElement('span');
+                opacityLabel.textContent = Math.round(colorObj.opacity * 100) + '%';
+                opacityLabel.style.fontSize = '0.8em';
+                opacityLabel.style.minWidth = '35px';
+                opacitySlider.addEventListener('input', (e) => {
+                    opacityLabel.textContent = Math.round(parseFloat(e.target.value) * 100) + '%';
+                });
+                
+                colorItem.appendChild(colorPicker);
+                colorItem.appendChild(opacitySlider);
+                colorItem.appendChild(opacityLabel);
+                
+                if (dotColors.length > 1) {
+                    const removeBtn = document.createElement('button');
+                    removeBtn.textContent = '×';
+                    removeBtn.addEventListener('click', () => {
+                        dotColors.splice(index, 1);
+                        renderColorControls();
+                        updateAllDotsColors();
+                        saveSettings();
+                    });
+                    colorItem.appendChild(removeBtn);
+                }
+                
+                colorContainer.appendChild(colorItem);
+            });
+        }
+        
+        function createDots() {
+            dotsContainer.innerHTML = '';
+            dots = [];
+            
+            // 使用從 Electron 主程序獲取的螢幕尺寸
+            const screenWidth = actualScreenWidth;
+            const screenHeight = actualScreenHeight;
+            
+            // 動態 padding：根據 maxOffset 調整圓點位置
+            // maxOffset 越大，圓點越靠近中央（但不進入偵測區域）
+            const basePadding = 30; // 基礎邊距
+            const earlyResetDistance = maxOffset * 0.85; // 85% 重置距離
+            
+            // 計算需要的額外空間（考慮重置時的最大偏移）
+            const safetyMargin = Math.max(0, earlyResetDistance - 50); // 超過 50px 才需要調整
+            
+            // 偵測區域的邊界（20% margin）
+            const detectionMarginX = screenWidth * 0.2;
+            const detectionMarginY = screenHeight * 0.2;
+            
+            // 最終 padding：基礎 + 安全邊距，但不能進入偵測區域
+            const paddingX = Math.min(basePadding + safetyMargin, detectionMarginX - 20);
+            const paddingY = Math.min(basePadding + safetyMargin, detectionMarginY - 20);
+            
+            const positions = [];
+            
+            // 上邊
+            const topCount = Math.floor(dotCount * 0.25);
+            for (let i = 0; i < topCount; i++) {
+                const x = paddingX + (screenWidth - paddingX * 2) * (i / (topCount - 1));
+                positions.push({
+                    x: x,
+                    y: paddingY,
+                    baseX: x,
+                    baseY: paddingY
+                });
+            }
+            
+            // 下邊
+            const bottomCount = Math.floor(dotCount * 0.25);
+            for (let i = 0; i < bottomCount; i++) {
+                const x = paddingX + (screenWidth - paddingX * 2) * (i / (bottomCount - 1));
+                positions.push({
+                    x: x,
+                    y: screenHeight - paddingY,
+                    baseX: x,
+                    baseY: screenHeight - paddingY
+                });
+            }
+            
+            // 左邊
+            const leftCount = Math.floor(dotCount * 0.25);
+            for (let i = 0; i < leftCount; i++) {
+                const y = paddingY + (screenHeight - paddingY * 2) * (i / (leftCount - 1));
+                positions.push({
+                    x: paddingX,
+                    y: y,
+                    baseX: paddingX,
+                    baseY: y
+                });
+            }
+            
+            // 右邊
+            const rightCount = Math.floor(dotCount * 0.25);
+            for (let i = 0; i < rightCount; i++) {
+                const y = paddingY + (screenHeight - paddingY * 2) * (i / (rightCount - 1));
+                positions.push({
+                    x: screenWidth - paddingX,
+                    y: y,
+                    baseX: screenWidth - paddingX,
+                    baseY: y
+                });
+            }
+            
+            positions.forEach(pos => {
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.style.left = pos.x + 'px';
+                dot.style.top = pos.y + 'px';
+                dot.style.width = dotSize + 'px';
+                dot.style.height = dotSize + 'px';
+                updateDotColors(dot);
+                dotsContainer.appendChild(dot);
+                
+                // 標準模式：初始偏移為 0，完全不透明
+                dots.push({
+                    element: dot,
+                    baseX: pos.baseX,
+                    baseY: pos.baseY,
+                    offsetX: 0,
+                    offsetY: 0
+                });
+                
+                // 設定初始狀態
+                dot.style.transform = 'translate(0px, 0px)';
+                dot.style.opacity = '1';
+            });
+        }
+        
+        function updateDots() {
+            if (!isEnabled) {
+                dots.forEach(dot => {
+                    dot.element.style.transform = 'translate(0px, 0px)';
+                    dot.offsetX = 0;
+                    dot.offsetY = 0;
+                });
+                return;
+            }
+            
+            // 如果沒有啟動追蹤，不更新圓點
+            if (!isTracking) {
+                return;
+            }
+            
+            const screenWidth = window.innerWidth;
+            const screenHeight = actualScreenHeight;
+            
+            dots.forEach(dot => {
+                dot.offsetX = (dot.offsetX || 0) - velocityX * sensitivity;
+                dot.offsetY = (dot.offsetY || 0) - velocityY * sensitivity;
+                
+                // 計算圓點的實際螢幕位置
+                const actualX = dot.baseX + dot.offsetX;
+                const actualY = dot.baseY + dot.offsetY;
+                
+                // 檢查是否超出螢幕範圍
+                const outOfScreenBounds = 
+                    actualX < -dotSize || 
+                    actualX > screenWidth + dotSize || 
+                    actualY < -dotSize || 
+                    actualY > screenHeight + dotSize;
+                
+                // 計算距離中心的距離
+                const distanceFromBase = Math.sqrt(
+                    Math.pow(dot.offsetX, 2) + 
+                    Math.pow(dot.offsetY, 2)
+                );
+                
+                const outOfMaxOffset = distanceFromBase > maxOffset;
+                
+                // 提前重置：在 85% 距離時就開始重置，避免邊緣空掉
+                const earlyResetDistance = maxOffset * 0.85; // 85% 就開始重置
+                const shouldReset = distanceFromBase > earlyResetDistance;
+                
+                // 如果超出螢幕範圍或達到重置距離，重置到對角位置
+                if (outOfScreenBounds || shouldReset) {
+                    // 計算移動方向的角度
+                    const angle = Math.atan2(dot.offsetY, dot.offsetX);
+                    
+                    // 暫時移除 transition 避免殘影
+                    const originalTransition = dot.element.style.transition;
+                    dot.element.style.transition = 'none';
+                    
+                    // 先完全隱藏
+                    dot.element.style.opacity = '0';
+                    
+                    // 計算對角位置（從 85% 位置重新出現）
+                    dot.offsetX = -Math.cos(angle) * earlyResetDistance;
+                    dot.offsetY = -Math.sin(angle) * earlyResetDistance;
+                    dot.element.style.transform = `translate(${dot.offsetX}px, ${dot.offsetY}px)`;
+                    
+                    // 強制瀏覽器重繪
+                    void dot.element.offsetHeight;
+                    
+                    // 恢復 transition 並顯示
+                    dot.element.style.transition = originalTransition;
+                    dot.element.style.opacity = '1';
+                    
+                    // 跳過後續的透明度和位置更新
+                    return;
+                }
+                
+                // 根據距離調整透明度（靠近邊緣時漸漸透明）
+                const fadeStartDistance = maxOffset * 0.75; // 75% 距離開始淡出（縮小淡出範圍）
+                if (distanceFromBase > fadeStartDistance) {
+                    // 計算透明度（從 1 到 0）
+                    const fadeProgress = (distanceFromBase - fadeStartDistance) / (earlyResetDistance - fadeStartDistance);
+                    const opacity = Math.max(0, 1 - fadeProgress);
+                    dot.element.style.opacity = opacity.toString();
+                } else {
+                    // 在範圍內，完全不透明
+                    dot.element.style.opacity = '1';
+                }
+                
+                dot.element.style.transform = `translate(${dot.offsetX}px, ${dot.offsetY}px)`;
+            });
+        }
+        
+        function resetDotsToOrigin() {
+            dots.forEach((dot, index) => {
+                dot.element.style.transition = 'opacity 0.5s ease-out';
+                dot.element.style.opacity = '0';
+                
+                setTimeout(() => {
+                    dot.offsetX = 0;
+                    dot.offsetY = 0;
+                    dot.element.style.transform = 'translate(0px, 0px)';
+                    
+                    setTimeout(() => {
+                        dot.element.style.transition = 'opacity 0.5s ease-in';
+                        dot.element.style.opacity = '1';
+                    }, index * 10);
+                }, 500);
+            });
+        }
+        
+        function startIdleReset() {
+            if (idleTimeoutId) {
+                clearTimeout(idleTimeoutId);
+            }
+            idleTimeoutId = setTimeout(() => {
+                resetDotsToOrigin();
+            }, idleDelay);
+        }
+        
+        async function startScreenCapture() {
+            try {
+                let stream;
+                
+                // 檢查是否在 Electron 環境
+                if (window.electronAPI && window.electronAPI.getSources) {
+                    // Electron 環境：使用 desktopCapturer
+                    const sources = await window.electronAPI.getSources();
+                    
+                    if (sources.length === 0) {
+                        throw new Error('沒有可用的螢幕來源');
+                    }
+                    
+                    // 選擇螢幕來源（排除自己的視窗）
+                    let selectedSource = sources.find(source => 
+                        source.name !== 'Dizzy Defender' && 
+                        !source.name.includes('Dizzy Defender')
+                    );
+                    
+                    // 如果找不到其他視窗，使用第一個螢幕
+                    if (!selectedSource) {
+                        selectedSource = sources.find(source => source.id.startsWith('screen:'));
+                    }
+                    
+                    if (!selectedSource) {
+                        selectedSource = sources[0];
+                    }
+                    
+                    // 使用選定的螢幕來源
+                    const constraints = {
+                        audio: false,
+                        video: {
+                            mandatory: {
+                                chromeMediaSource: 'desktop',
+                                chromeMediaSourceId: selectedSource.id
+                            }
+                        }
+                    };
+                    
+                    if (!autoDetect && captureWidth > 0 && captureHeight > 0) {
+                        constraints.video.mandatory.minWidth = captureWidth;
+                        constraints.video.mandatory.maxWidth = captureWidth;
+                        constraints.video.mandatory.minHeight = captureHeight;
+                        constraints.video.mandatory.maxHeight = captureHeight;
+                    }
+                    
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
+                } else {
+                    // 瀏覽器環境：使用 getDisplayMedia
+                    const constraints = {
+                        video: {
+                            displaySurface: 'monitor'
+                        }
+                    };
+                    
+                    if (!autoDetect && captureWidth > 0 && captureHeight > 0) {
+                        constraints.video.width = { ideal: captureWidth };
+                        constraints.video.height = { ideal: captureHeight };
+                    }
+                    
+                    stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                }
+                
+                const video = document.createElement('video');
+                video.srcObject = stream;
+                video.play();
+                
+                activeStream = stream;
+                
+                video.onloadedmetadata = () => {
+                    if (autoDetect) {
+                        console.log(`自動偵測解析度: ${video.videoWidth}x${video.videoHeight}`);
+                    }
+                    
+                    captureCanvas.width = 320;
+                    captureCanvas.height = 240;
+                    frameCount = 0;
+                    isInitializing = true;
+                    isTracking = true;
+                    velocityX = 0;
+                    velocityY = 0;
+                    previousFrame = null;
+                    
+                    // 顯示偵測區域框（5秒後自動隱藏）
+                    const viewport = document.getElementById('viewport');
+                    viewport.classList.add('active');
+                    setTimeout(() => {
+                        viewport.classList.remove('active');
+                    }, 5000);
+                    
+                    // 更新按鈕狀態
+                    startCaptureBtn.style.display = 'none';
+                    stopCaptureBtn.style.display = 'block';
+                    
+                    trackMotion(video);
+                };
+            } catch (err) {
+                console.error('螢幕擷取失敗:', err);
+                startCaptureBtn.textContent = '❌ 擷取失敗';
+                startCaptureBtn.disabled = false;
+                startCaptureBtn.style.background = '#ff4444';
+                startCaptureBtn.style.display = 'block';
+                stopCaptureBtn.style.display = 'none';
+                
+                // 顯示錯誤訊息
+                setTimeout(() => {
+                    startCaptureBtn.textContent = '🎬 啟動畫面偵測';
+                    startCaptureBtn.style.background = '#667eea';
+                }, 3000);
+            }
+        }
+        
+        function stopScreenCapture() {
+            isTracking = false;
+            frameCount = 0;
+            previousFrame = null;
+            velocityX = 0;
+            velocityY = 0;
+            isInitializing = false;
+            
+            // 停止影像串流
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+            }
+            
+            // 重置圓點位置
+            dots.forEach(dot => {
+                dot.offsetX = 0;
+                dot.offsetY = 0;
+                dot.element.style.transform = 'translate(0px, 0px)';
+            });
+            
+            // 更新按鈕狀態
+            startCaptureBtn.style.display = 'block';
+            startCaptureBtn.disabled = false;
+            startCaptureBtn.textContent = '🎬 啟動畫面偵測';
+            startCaptureBtn.style.background = '#667eea';
+            stopCaptureBtn.style.display = 'none';
+        }
+        
+        function trackMotion(video) {
+            if (!isTracking) return;
+            
+            frameCount++;
+            
+            // 跳過前 30 幀，等待完全穩定
+            if (frameCount < 30) {
+                requestAnimationFrame(() => trackMotion(video));
+                return;
+            }
+            
+            // 前 60 幀還在初始化中，不偵測移動
+            if (frameCount < 60) {
+                isInitializing = true;
+            } else {
+                isInitializing = false;
+            }
+            
+            // 降低處理頻率，提升效能
+            if (frameCount % 2 !== 0) {
+                requestAnimationFrame(() => trackMotion(video));
+                return;
+            }
+            
+            // 只繪製螢幕中央區域，排除邊緣
+            const margin = 0.2;
+            const sourceX = video.videoWidth * margin;
+            const sourceY = video.videoHeight * margin;
+            const sourceWidth = video.videoWidth * (1 - margin * 2);
+            const sourceHeight = video.videoHeight * (1 - margin * 2);
+            
+            ctx.drawImage(
+                video,
+                sourceX, sourceY, sourceWidth, sourceHeight,
+                0, 0, captureCanvas.width, captureCanvas.height
+            );
+            
+            const currentFrame = ctx.getImageData(0, 0, captureCanvas.width, captureCanvas.height);
+            
+            // 只有在不是初始化階段才偵測移動
+            if (previousFrame && !isInitializing) {
+                const motion = detectMotion(previousFrame, currentFrame);
+                
+                if (motion.detected) {
+                    // 直接使用偵測到的速度
+                    velocityX = motion.x * 0.8;
+                    velocityY = motion.y * 0.8;
+                    
+                    updateDots();
+                    
+                    if (idleTimeoutId) {
+                        clearTimeout(idleTimeoutId);
+                    }
+                } else {
+                    // 沒有偵測到移動時快速衰減
+                    velocityX *= 0.8;
+                    velocityY *= 0.8;
+                    
+                    // 速度很小時完全停止，不再更新圓點
+                    if (Math.abs(velocityX) < 0.2 && Math.abs(velocityY) < 0.2) {
+                        velocityX = 0;
+                        velocityY = 0;
+                        // 不再調用 updateDots()
+                    } else {
+                        updateDots();
+                    }
+                }
+            }
+            
+            previousFrame = currentFrame;
+            requestAnimationFrame(() => trackMotion(video));
+        }
+        
+        function detectMotion(prev, curr) {
+            const blockSize = 20;
+            const threshold = 35;
+            let totalDiffX = 0;
+            let totalDiffY = 0;
+            let validBlocks = 0;
+            
+            const centerX = Math.floor(curr.width / 2);
+            const centerY = Math.floor(curr.height / 2);
+            const sampleRadius = Math.min(curr.width, curr.height) / 3;
+            
+            for (let y = centerY - sampleRadius; y < centerY + sampleRadius; y += blockSize * 2) {
+                for (let x = centerX - sampleRadius; x < centerX + sampleRadius; x += blockSize * 2) {
+                    if (x < 0 || y < 0 || x >= curr.width || y >= curr.height) continue;
+                    
+                    let minDiff = Infinity;
+                    let bestDx = 0;
+                    let bestDy = 0;
+                    
+                    for (let dy = -12; dy <= 12; dy += 4) {
+                        for (let dx = -12; dx <= 12; dx += 4) {
+                            const newX = x + dx;
+                            const newY = y + dy;
+                            
+                            if (newX < 0 || newY < 0 || newX >= curr.width || newY >= curr.height) continue;
+                            
+                            const diff = getBlockDifference(prev, curr, x, y, newX, newY, blockSize);
+                            
+                            if (diff < minDiff) {
+                                minDiff = diff;
+                                bestDx = dx;
+                                bestDy = dy;
+                            }
+                        }
+                    }
+                    
+                    if (minDiff < threshold * blockSize * blockSize) {
+                        totalDiffX += bestDx;
+                        totalDiffY += bestDy;
+                        validBlocks++;
+                    }
+                }
+            }
+            
+            if (validBlocks > 3) {
+                const avgX = totalDiffX / validBlocks;
+                const avgY = totalDiffY / validBlocks;
+                const magnitude = Math.sqrt(avgX * avgX + avgY * avgY);
+                
+                if (magnitude > 1.5) {
+                    return {
+                        detected: true,
+                        x: avgX,
+                        y: avgY
+                    };
+                }
+            }
+            
+            return { detected: false, x: 0, y: 0 };
+        }
+        
+        function getBlockDifference(prev, curr, x1, y1, x2, y2, size) {
+            let diff = 0;
+            
+            for (let dy = 0; dy < size; dy++) {
+                for (let dx = 0; dx < size; dx++) {
+                    const idx1 = ((y1 + dy) * prev.width + (x1 + dx)) * 4;
+                    const idx2 = ((y2 + dy) * curr.width + (x2 + dx)) * 4;
+                    
+                    if (idx1 >= prev.data.length || idx2 >= curr.data.length) continue;
+                    
+                    const r1 = prev.data[idx1];
+                    const g1 = prev.data[idx1 + 1];
+                    const b1 = prev.data[idx1 + 2];
+                    
+                    const r2 = curr.data[idx2];
+                    const g2 = curr.data[idx2 + 1];
+                    const b2 = curr.data[idx2 + 2];
+                    
+                    diff += Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2);
+                }
+            }
+            
+            return diff;
+        }
+        
+        sensitivitySlider.addEventListener('input', (e) => {
+            sensitivity = parseFloat(e.target.value);
+            saveSettings();
+            sensitivityValue.textContent = sensitivity.toFixed(1);
+        });
+        
+        // 載入所有儲存的設定
+        const settingsLoaded = loadSettings();
+        
+        // 語言選擇器事件監聽器
+        languageSelect.addEventListener('change', (e) => {
+            updateLanguage(e.target.value);
+            saveSettings();
+        });
+        
+        // 渲染模式切換事件
+        renderModeSelect.addEventListener('change', (e) => {
+            renderMode = e.target.value;
+            saveSettings();
+            
+            // 提示使用者需要重啟
+            const currentLang = translations[currentLanguage];
+            const hintText = currentLang.renderModeHint || '需要重啟程式才能生效';
+            alert(hintText + '\n\n' + (currentLang.language === 'Language' ? 
+                'Please restart the application for changes to take effect.' : 
+                '請重新啟動程式以套用變更。'));
+        });
+        
+        // 如果沒有載入到設定，使用預設語言
+        if (!settingsLoaded) {
+            const savedLanguage = localStorage.getItem('language') || 'zh-TW';
+            languageSelect.value = savedLanguage;
+            updateLanguage(savedLanguage);
+        } else {
+            // 如果有載入設定，更新語言顯示
+            updateLanguage(currentLanguage);
+        }
+        
+        renderColorControls();
+        createDots();
+        
+        // 語言選擇和警語對話框邏輯
+        const languageSelectOverlay = document.getElementById('languageSelectOverlay');
+        const warningOverlay = document.getElementById('warningOverlay');
+        const warningAcceptBtn = document.getElementById('warningAcceptBtn');
+        const languageShown = localStorage.getItem('languageShown');
+        const warningShown = localStorage.getItem('warningShown');
+        
+        // 如果是第一次使用，先顯示語言選擇
+        if (!languageShown) {
+            languageSelectOverlay.style.display = 'flex';
+            
+            // 語言選擇按鈕事件
+            document.querySelectorAll('.lang-select-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedLang = btn.getAttribute('data-lang');
+                    
+                    // 更新語言
+                    languageSelect.value = selectedLang;
+                    updateLanguage(selectedLang);
+                    
+                    // 記錄已選擇語言
+                    localStorage.setItem('languageShown', 'true');
+                    
+                    // 隱藏語言選擇對話框
+                    languageSelectOverlay.style.display = 'none';
+                    
+                    // 顯示警語對話框
+                    warningOverlay.style.display = 'flex';
+                });
+            });
+        } else if (!warningShown) {
+            // 如果已經選擇過語言，但沒看過警語，直接顯示警語
+            warningOverlay.style.display = 'flex';
+        }
+        
+        // 點擊「我已了解」按鈕
+        warningAcceptBtn.addEventListener('click', () => {
+            localStorage.setItem('warningShown', 'true');
+            warningOverlay.style.display = 'none';
+        });
+        
+        // 自動啟動螢幕擷取（可選）
+        // startScreenCapture();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+        }
+        animate();
+        
+        idleDelaySlider.addEventListener('input', (e) => {
+            idleDelay = parseFloat(e.target.value) * 1000;
+            saveSettings();
+            idleDelayValue.textContent = (idleDelay / 1000).toFixed(1);
+        });
+        
+        maxOffsetSlider.addEventListener('input', (e) => {
+            maxOffset = parseInt(e.target.value);
+            saveSettings();
+            maxOffsetValue.textContent = maxOffset;
+        });
+        
+        startCaptureBtn.addEventListener('click', () => {
+            // 重置所有狀態
+            velocityX = 0;
+            velocityY = 0;
+            frameCount = 0;
+            previousFrame = null;
+            isInitializing = true;
+            
+            startScreenCapture();
+        });
+        
+        stopCaptureBtn.addEventListener('click', () => {
+            stopScreenCapture();
+        });
+        
+        resolutionSelect.addEventListener('change', (e) => {
+            const value = e.target.value;
+            saveSettings();
+            
+            if (value === 'auto') {
+                customResolution.style.display = 'none';
+                autoDetect = true;
+                captureWidth = 0;
+                captureHeight = 0;
+            } else if (value === 'custom') {
+                customResolution.style.display = 'block';
+                autoDetect = false;
+                captureWidth = parseInt(customWidth.value);
+                captureHeight = parseInt(customHeight.value);
+            } else {
+                customResolution.style.display = 'none';
+                autoDetect = false;
+                const [width, height] = value.split('x').map(Number);
+                captureWidth = width;
+                captureHeight = height;
+            }
+        });
+        
+        customWidth.addEventListener('input', (e) => {
+            captureWidth = parseInt(e.target.value) || 1920;
+            saveSettings();
+        });
+        
+        customHeight.addEventListener('input', (e) => {
+            captureHeight = parseInt(e.target.value) || 1080;
+            saveSettings();
+        });
+        
+        addColorBtn.addEventListener('click', () => {
+            dotColors.push({ color: '#FFFFFF', opacity: 0.9 });
+            renderColorControls();
+            updateAllDotsColors();
+            saveSettings();
+        });
+        
+        dotCountSlider.addEventListener('input', (e) => {
+            dotCount = parseInt(e.target.value);
+            saveSettings();
+            dotCountValue.textContent = dotCount;
+            createDots();
+        });
+        
+        dotSizeSlider.addEventListener('input', (e) => {
+            dotSize = parseInt(e.target.value);
+            saveSettings();
+            dotSizeValue.textContent = dotSize;
+            dots.forEach(dot => {
+                dot.element.style.width = dotSize + 'px';
+                dot.element.style.height = dotSize + 'px';
+            });
+        });
+        
+        sensitivitySlider.addEventListener('input', (e) => {
+            sensitivity = parseFloat(e.target.value);
+            sensitivityValue.textContent = sensitivity.toFixed(1);
+        });
+        
+        idleDelaySlider.addEventListener('input', (e) => {
+            idleDelay = parseFloat(e.target.value) * 1000;
+            idleDelayValue.textContent = (idleDelay / 1000).toFixed(1);
+        });
+        
+        maxOffsetSlider.addEventListener('input', (e) => {
+            maxOffset = parseInt(e.target.value);
+            maxOffsetValue.textContent = maxOffset;
+        });
+        
+
+        toggleCheckbox.addEventListener('change', (e) => {
+            isEnabled = e.target.checked;
+            saveSettings();
+            if (isEnabled) {
+                dots.forEach(dot => {
+                    dot.element.style.opacity = '1';
+                });
+            } else {
+                dots.forEach(dot => {
+                    dot.element.style.opacity = '0';
+                    dot.offsetX = 0;
+                    dot.offsetY = 0;
+                    dot.element.style.transform = 'translate(0px, 0px)';
+                });
+            }
+        });
+        
+        window.addEventListener('resize', async () => {
+            if (window.electronAPI && window.electronAPI.getScreenInfo) {
+                const info = await window.electronAPI.getScreenInfo();
+                actualScreenWidth = info.workArea.width;
+                actualScreenHeight = info.workArea.height;
+            }
+            createDots();
+        });
+        
+        renderColorControls();
+        createDots();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
